@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IT & Office Skills – Online test (CZ)</title>
+<style>
+  :root{
+    --ok:#16a34a; /* green */
+    --warn:#ef4444; /* red */
+    --brand:#0ea5e9; /* sky */
+    --panel:#f8fafc; /* slate-50 */
+  }
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Inter,"Helvetica Neue",Arial,sans-serif;line-height:1.45;margin:0;background:#f3f4f6;color:#0f172a}
+  header{position:sticky;top:0;background:white;border-bottom:1px solid #e5e7eb;z-index:10}
+  .wrap{max-width:1100px;margin:0 auto;padding:24px}
+  h1{font-size:clamp(22px,3vw,30px);margin:0 0 8px 0}
+  .sub{color:#475569}
+  .card{background:white;border:1px solid #e5e7eb;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+  .q{font-weight:600;margin-bottom:10px}
+  .opt{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e5e7eb;border-radius:12px;margin:8px 0;background:#fff;cursor:pointer;transition:.15s}
+  .opt:hover{background:#f8fafc}
+  .opt input{margin-top:2px}
+  .opt.correct{border-color:var(--ok);background:#f0fdf4}
+  .opt.wrong{border-color:var(--warn);background:#fef2f2}
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  button{appearance:none;border-radius:999px;border:1px solid #0ea5e9;background:#0ea5e9;color:white;padding:10px 16px;font-weight:600;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.06)}
+  button.secondary{background:white;color:#0ea5e9}
+  button:disabled{opacity:.6;cursor:not-allowed}
+  .progress{height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+  .bar{height:100%;width:0;background:linear-gradient(90deg,#06b6d4,#22c55e)}
+  .result{padding:14px 16px;border-radius:12px;font-weight:600;display:inline-flex;align-items:center;gap:10px}
+  .pass{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+  .fail{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+  .badge{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+  .badge.pass{background:var(--ok);color:#fff}
+  .badge.fail{background:var(--warn);color:#fff}
+  .hint{color:#475569;font-size:14px}
+  /* Confetti canvas */
+  #confetti{position:fixed;inset:0;pointer-events:none}
+  /* Certificate */
+  #certificate{display:none}
+  #certificate.show{display:block}
+  .cert{background:white;border:8px double #111827;border-radius:12px;padding:32px;margin-top:16px}
+  .cert h2{font-size:28px;margin:0 0 6px;text-align:center}
+  .cert p{margin:6px 0;text-align:center}
+  .cert .name{font-size:26px;font-weight:800;margin:12px 0}
+  .cert .meta{display:flex;justify-content:space-between;margin-top:24px;color:#334155}
+  .cert .seal{border:3px solid #111827;border-radius:50%;padding:14px 18px;font-weight:800}
+  .cert .title{font-style:italic;color:#334155}
+  .print-row{display:flex;gap:10px;align-items:center;margin-top:10px}
+  input[type="text"], input[type="search"]{border-radius:10px;border:1px solid #cbd5e1;padding:10px 12px;font-size:15px}
+  @media print{
+    header,.controls,#buildInfo,#confetti,#after{display:none!important}
+    body{background:white}
+    #certificate{display:block}
+  }
+</style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <header>
+    <div class="wrap">
+      <h1>IT & Office Skills – Online test (CZ)</h1>
+      <div class="sub">40 otázek • 4 možnosti • 1 správná • kritérium: <strong>80%</strong></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="card">
+      <div class="controls">
+        <button id="startBtn">Začít test</button>
+        <button id="submitBtn" class="secondary" disabled>Vyhodnotit</button>
+        <button id="resetBtn" class="secondary" disabled>Reset</button>
+        <div style="flex:1 1 auto"></div>
+        <div style="min-width:200px">
+          <div class="progress" title="Postup vyplnění">
+            <div id="progressBar" class="bar"></div>
+          </div>
+          <div class="hint" id="progressText">0/40 zodpovězeno</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="quiz"></div>
+
+    <div id="after" class="card" style="display:none">
+      <div id="resultBox"></div>
+      <div id="passTools" style="display:none;margin-top:14px">
+        <label for="nameField" class="hint">Gratuluji! Zadejte jméno pro certifikát:</label>
+        <div class="print-row">
+          <button id="makeCertBtn">Vytvořit certifikát</button>
+          <input id="nameField" type="text" placeholder="Vaše jméno" />
+          <button id="printBtn" class="secondary" disabled>Tisk certifikátu</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="certificate" class="card">
+      <div class="cert" id="certContent">
+        <h2>Certificate of Achievement</h2>
+        <p class="title">IT & Office Skills – Online test</p>
+        <p>Tímto se potvrzuje, že</p>
+        <p class="name" id="certName">—</p>
+        <p>úspěšně splnil/a test se skóre <span id="certScore">—</span> dne <span id="certDate">—</span>.</p>
+        <div class="meta">
+          <div>ID: <span id="certId"></span></div>
+          <div class="seal">PASSED</div>
+        </div>
+      </div>
+    </section>
+
+    <div id="buildInfo" class="hint" style="margin:16px 0">Verze 1.2 – oprava chyb se složenými závorkami, přidán self‑test pro kontrolu míchání. Offline.</div>
+  </main>
+
+<script>
+// ====== DATA (40 otázek) ======
+const QUESTIONS = [
+  {q:"Který klíčový IT pojem označuje surová fakta, zatímco jejich zpracovaný, smysluplný výstup je nazýván informace?", a:["Data","Metadata","Databáze","Algoritmus"], c:0},
+  {q:"Co je to za princip, který označuje řízení složitých systémů pomocí zpětné vazby, a je základem robotiky a AI?", a:["Kybernetika","Biomechanika","Steganografie","Kyberbezpečnost"], c:0},
+  {q:"Který historický vynález z 20. století je často považován za první univerzální programovatelný elektronický počítač (zkratka)?", a:["ENIAC","WWW","BIOS","ASIC"], c:0},
+  {q:"Jak se nejčastěji označuje riziko, které zahrnuje krádež dat, viry nebo narušení systémů na internetu?", a:["Kyberbezpečnostní riziko","Finanční riziko","Operační riziko","Právní riziko"], c:0},
+  {q:"Která ze tří základních architektur počítače provádí všechny výpočty a zpracovává instrukce?", a:["CPU (procesor)","RAM","SSD","GPU je vždy hlavní"], c:0},
+  {q:"Co je to \"Cloud Computing\"?", a:["Vzdálené poskytování výpočetních zdrojů přes internet","Ukládání dat jen na USB","Záloha pouze na lokální disk","Sdílení obrazovky přes projektor"], c:0},
+  {q:"Jaký je hlavní rozdíl mezi hardwarem a softwarem?", a:["Hardware je fyzický, software je programový","Hardware je zdarma, software vždy placený","Hardware je aplikace, software je zařízení","Žádný rozdíl"], c:0},
+  {q:"Který počítačový systém (zavedený např. v 80. letech) umožnil masové rozšíření počítačů pro běžné uživatele do domácností a kanceláří?", a:["PC (Personal Computer)","Mainframe","Superpočítač","Minipočítač PDP"], c:0},
+  {q:"Co představuje \"Big Data\"?", a:["Velké, rychlé a různorodé datové soubory","Zálohy fotek","Malé tabulky v Excelu","Pouze relační databáze"], c:0},
+  {q:"Jaký je hlavní trend v \"budoucnosti počítačů\" ve vztahu k rychlosti a velikosti čipů, který se blíží k teoretickým limitům?", a:["Miniaturizace a nárůst paralelismu","Zvětšování čipů a snižování rychlosti","Návrat k mechanickým počítačům","Pouze ruční výpočty"], c:0},
+  {q:"Jaká je hlavní výhoda používání \"Cloudových aplikací\" (např. Google Docs, Office 365) oproti desktopovým aplikacím?", a:["Přístup odkudkoli a spolupráce v reálném čase","Menší bezpečnost","Nelze sdílet","Nutná instalace na každý počítač"], c:0},
+  {q:"Jak se nazývá software, který je zcela zdarma a jeho zdrojový kód je veřejně dostupný pro úpravy?", a:["Open-source","Shareware","Trialware","Adware"], c:0},
+  {q:"Co je \"Operační systém\" a uveďte příklad.", a:["Základní software řídící hardware (např. Windows, Linux, macOS)","Virus chránící počítač","Jeden konkrétní program (např. Word)","Pouze ovladač tiskárny"], c:0},
+  {q:"Jak se liší Webový prohlížeč od Vyhledávače (Search Engine)?", a:["Prohlížeč je aplikace pro zobrazení webu, vyhledávač je služba pro hledání obsahu","Jsou to synonyma","Vyhledávač je hardware","Prohlížeč slouží jen k e‑mailu"], c:0},
+  {q:"Které dva nejpoužívanější operační systémy dominují na trhu mobilních zařízení?", a:["Android a iOS","Windows a Linux","Symbian a BlackBerry OS","Tizen a webOS"], c:0},
+  {q:"Jaký je základní princip zabezpečení při práci s online účty (např. Google nebo Microsoft)?", a:["Silné heslo + dvoufázové ověření (MFA)","Sdílení hesla s kolegy","Použití stejného hesla všude","Psaní hesla na lísteček"], c:0},
+  {q:"Co znamená zkratka URL?", a:["Uniform Resource Locator","Universal Record Link","Unified Router Link","User Remote Login"], c:0},
+  {q:"Který typ softwarové platformy umožňuje firmám řídit vztahy se zákazníky (zkratka)?", a:["CRM","ERP","CMS","DLP"], c:0},
+  {q:"Uveďte příklad platformy pro \"Streamování videa\" a platformy pro \"Sdílení souborů\".", a:["YouTube a Dropbox","Excel a Word","Firefox a Chrome","Google a Bing"], c:0},
+  {q:"Co je hlavním účelem \"Síťového Firewallu\"?", a:["Kontrolovat a filtrovat síťový provoz dle pravidel","Zrychlit internet","Ukládat zálohy","Spravovat tiskárny"], c:0},
+  {q:"Jaký nástroj ve Wordu byste použil/a k rychlému a konzistentnímu formátování nadpisů a odstavců v celém dokumentu?", a:["Styly","Zvýrazňovač","Barva písma","Sledování změn"], c:0},
+  {q:"K čemu slouží \"Podokno výběru\" (Selection Pane) v PowerPointu?", a:["Správa vrstev/objektů na snímku a jejich viditelnosti","Změna motivu prezentace","Vložení tabulky","Záznam prezentace"], c:0},
+  {q:"Co se stane, když ve Wordu povolíte \"Sledování změn\"?", a:["Upravované části se vyznačí a je možné je přijmout/odmítnout","Dokument se uzamkne a nelze upravovat","Do dokumentu se vloží vodoznak","Automaticky se opraví pravopis"], c:0},
+  {q:"Jaký je nejlepší způsob, jak zajistit, že grafy a tabulky z Excelu budou v PowerPointu aktualizovány při změně zdroje?", a:["Vložit jako propojený (Link) objekt","Vložit jako obrázek","Zkopírovat jako hodnoty","Přepsat ručně"], c:0},
+  {q:"Který prvek Wordu se automaticky generuje z textů označených styly Nadpis 1, Nadpis 2 atd.?", a:["Obsah (Table of Contents)","Seznam obrázků","Záhlaví","Patička"], c:0},
+  {q:"Jaký nástroj PowerPointu slouží k vytvoření vlastního uspořádání objektů pro budoucí snímky?", a:["Vzor snímků (Slide Master)","Záznam prezentace","Designer","Režim prezentujícího"], c:0},
+  {q:"Co je účelem \"Zarovnání do bloku\" (Justify) ve Wordu?", a:["Zarovnat text k levému i pravému okraji","Zvýraznit text tučně","Převést text na kapitálky","Zvětšit řádkování"], c:0},
+  {q:"Jaké jsou \"Přechody\" (Transitions) a \"Animace\" (Animations) v PowerPointu?", a:["Přechody mění vstup/výstup snímků, animace oživují objekty na snímku","Synonyma","Jen zvukové efekty","Nástroje pro tisk"], c:0},
+  {q:"Před odesláním dokumentu Wordu je dobré použít...", a:["Inspektor dokumentu (Document Inspector)","Katalog stylů","Sledování změn","Záhlaví a zápatí"], c:0},
+  {q:"Jaký je nejlepší způsob, jak prezentaci v PowerPointu zálohovat a odeslat s vloženými fonty a médii?", a:["Export do formátu .pptx s vloženými médii + možnost \"Vložit písma\"","Vložit jako PDF bez médií","Poslat jen snímky jako obrázky","Pouze odkaz bez souborů"], c:0},
+  {q:"Jaký je symbol a klávesa pro vytvoření Absolutního odkazu (zamčení buňky) ve vzorci?", a:["$ a klávesa F4","# a klávesa F2","@ a klávesa F9","& a klávesa F7"], c:0},
+  {q:"Která funkce by Vám spočítala počet neprázdných buněk ve sloupci s textem i čísly?", a:["COUNTA (POČET2)","COUNT (POČET)","COUNTBLANK (POČET.PRÁZDNÝCH)","ROWS (ŘÁDKY)"], c:0},
+  {q:"Která validace dat je nejlepší pro zajištění, aby uživatelé nezadávali chyby v kategorických polích (např. Region)?", a:["Seznam (List) s předdefinovanými hodnotami","Délka textu","Celé číslo","Žádná validace"], c:0},
+  {q:"Jaký je hlavní rozdíl mezi funkcemi SVYHLEDAT (VLOOKUP) a XLOOKUP?", a:["XLOOKUP je flexibilnější: vyhledává vlevo i vpravo a vrací víc variant chyb","Žádný rozdíl","SVYHLEDAT je rychlejší a novější","XLOOKUP funguje jen pro čísla"], c:0},
+  {q:"Jak správně použít funkci JESTLIŽE.CHYBA (IFERROR), aby se místo chyby #N/A zobrazil text \"Chyba dat\"?", a:["=IFERROR(výraz; \"Chyba dat\")","=IFERROR(\"Chyba dat\"; výraz)","=IFNA(výraz)","=IFERROR(výraz)"], c:0},
+  {q:"K čemu slouží nástroj \"Text do sloupců\"?", a:["Rozdělení textu v jedné buňce do více sloupců podle oddělovače","Zalomení textu v buňce","Sloučení buněk","Změna písma"], c:0},
+  {q:"Který nástroj Excelu umožňuje rychle sečíst, zprůměrovat nebo spočítat data dle kategorií (např. Prodeje dle Regionu)?", a:["Kontingenční tabulka (PivotTable)","Podmíněné formátování","Filtry","Grafy"], c:0},
+  {q:"Která funkce se použije pro součet hodnot, které musí splňovat dvě a více kritérií (např. Region=\"Sever\" A Rok=2025)?", a:["SUMIFS (SUMIFs)","SUMIF","COUNTIFS","SUBTOTAL"], c:0},
+  {q:"Jak se v Kontingenční tabulce změní typ výpočtu z Součtu na Průměr?", a:["V Nastavení hodnotového pole zvolit \"Průměr\"","Změnit formát čísla","Přetáhnout pole do Filtrů","Nelze to"], c:0},
+  {q:"Co je potřeba udělat s daty před vytištěním rozsáhlé tabulky, aby se hlavička opakovala na každé stránce?", a:["Nastavit \"Opakovat řádky nahoře\" v Rozložení stránky","Zmenšit měřítko tisku na 50%","Zamknout horní panel","Vložit záhlaví s obrázkem"], c:0}
+];
+
+// ====== STATE ======
+let started = false;
+let answers = Array(QUESTIONS.length).fill(null);
+const PASS_THRESHOLD = 0.8; // 80%
+let QUIZ = QUESTIONS.slice();
+
+// ====== HELPERS ======
+const el = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+function fmtPct(x){return (x*100).toFixed(0)+"%"}
+function uid(){return Math.random().toString(36).slice(2,10)}
+function shuffleArray(arr){return arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
+function shuffleQuestion(item, targetIdx){
+  // zamícháme pořadí odpovědí, ale zajistíme, aby správná skončila na targetIdx (A=0,B=1,C=2,D=3)
+  const idxs = [0,1,2,3];
+  const shuffledIdxs = shuffleArray(idxs);
+  let answersArr = shuffledIdxs.map(i=>item.a[i]);
+  let correctPos = shuffledIdxs.indexOf(item.c);
+  if(correctPos !== targetIdx){
+    const tmp = answersArr[targetIdx];
+    answersArr[targetIdx] = answersArr[correctPos];
+    answersArr[correctPos] = tmp;
+  }
+  return {q:item.q, a:answersArr, c:targetIdx};
+}
+
+// Progress
+function updateProgress(){
+  const done = answers.filter(v=>v!==null).length;
+  const pct = done/QUIZ.length;
+  el('#progressBar').style.width = (pct*100)+'%';
+  el('#progressText').textContent = `${done}/${QUIZ.length} zodpovězeno`;
+  el('#submitBtn').disabled = done!==QUIZ.length;
+}
+
+// Render quiz
+function renderQuiz(){
+  const container = el('#quiz');
+  container.innerHTML = '';
+  QUIZ.forEach((item, qi)=>{
+    const card = document.createElement('div');
+    card.className = 'card';
+    const qEl = document.createElement('div');
+    qEl.className = 'q';
+    qEl.textContent = (qi+1) + '. ' + item.q;
+    card.appendChild(qEl);
+
+    item.a.forEach((text, ai)=>{
+      const id = `q${qi}a${ai}`;
+      const label = document.createElement('label');
+      label.className = 'opt';
+      label.htmlFor = id;
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = `q${qi}`;
+      input.id = id;
+      input.addEventListener('change', ()=>{
+        answers[qi] = ai;
+        updateProgress();
+      });
+      const span = document.createElement('span');
+      span.textContent = text;
+      label.appendChild(input);
+      label.appendChild(span);
+      card.appendChild(label);
+    });
+
+    container.appendChild(card);
+  });
+}
+
+// Evaluate
+function evaluate(){
+  let correct = 0;
+  // Decorate answers
+  el('#quiz').querySelectorAll('.card').forEach((card, qi)=>{
+    const chosen = answers[qi];
+    const correctIdx = QUIZ[qi].c;
+    const opts = card.querySelectorAll('.opt');
+    opts.forEach((opt, ai)=>{
+      opt.classList.remove('correct','wrong');
+      if(ai===correctIdx) opt.classList.add('correct');
+      if(chosen!==null && ai===chosen && chosen!==correctIdx) opt.classList.add('wrong');
+      opt.querySelector('input').disabled = true;
+    });
+    if(chosen===correctIdx) correct++;
+  });
+
+  const score = correct/QUIZ.length;
+  const passed = score >= PASS_THRESHOLD;
+
+  const resultBox = el('#resultBox');
+  resultBox.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'result ' + (passed? 'pass':'fail');
+  div.innerHTML = `<span class="badge ${passed?'pass':'fail'}">${passed?'SPLNĚNO':'NESPLNĚNO'}</span>`+
+                  ` Skóre: <strong>${correct}/${QUIZ.length}</strong> (${fmtPct(score)}) – kritérium ${fmtPct(PASS_THRESHOLD)}`;
+  resultBox.appendChild(div);
+
+  el('#after').style.display = 'block';
+  if(passed){
+    el('#passTools').style.display = 'block';
+    launchConfetti();
+  }
+}
+
+// Reset
+function resetAll(){
+  QUIZ = QUESTIONS.slice();
+  answers = Array(QUIZ.length).fill(null);
+  el('#quiz').innerHTML='';
+  el('#after').style.display='none';
+  el('#passTools').style.display='none';
+  el('#certificate').classList.remove('show');
+  el('#printBtn').disabled = true;
+  started=false;
+  el('#startBtn').disabled=false;
+  el('#submitBtn').disabled=true;
+  updateProgress();
+}
+
+// Certificate
+function buildCertificate(){
+  const name = el('#nameField').value.trim();
+  if(!name){
+    alert('Zadejte prosím jméno.');
+    return;
+  }
+  const correct = answers.filter((v,i)=>v===QUIZ[i].c).length;
+  const date = new Date();
+  const dateStr = date.toLocaleDateString('cs-CZ', {year:'numeric', month:'long', day:'numeric'});
+  el('#certName').textContent = name;
+  el('#certScore').textContent = `${correct}/${QUIZ.length} (${fmtPct(correct/QUIZ.length)})`;
+  el('#certDate').textContent = dateStr;
+  el('#certId').textContent = 'CZ-'+uid().toUpperCase();
+  el('#certificate').classList.add('show');
+  el('#printBtn').disabled = false;
+  document.getElementById('certificate').scrollIntoView({behavior:'smooth'});
+}
+
+// Confetti (lightweight)
+function launchConfetti(){
+  const canvas = document.getElementById('confetti');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+  function resize(){ W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+  resize();
+  const pieces = Array.from({length: 180}, ()=>({
+    x: Math.random()*W,
+    y: -20 - Math.random()*H,
+    r: 3+Math.random()*5,
+    vx: -1 + Math.random()*2,
+    vy: 2 + Math.random()*3,
+    a: Math.random()*Math.PI
+  }));
+  let running = true;
+  const start = performance.now();
+  function tick(t){
+    if(!running) return;
+    const elapsed = t-start;
+    ctx.clearRect(0,0,W,H);
+    pieces.forEach(p=>{
+      p.x += p.vx; p.y += p.vy; p.a += 0.05;
+      if(p.y>H){ p.y = -10; p.x=Math.random()*W; }
+      ctx.save();
+      ctx.translate(p.x,p.y);
+      ctx.rotate(p.a);
+      ctx.fillStyle = `hsl(${(p.x/W)*360},90%,60%)`;
+      ctx.fillRect(-p.r,-p.r,p.r*2,p.r*2);
+      ctx.restore();
+    });
+    if(elapsed < 3500) requestAnimationFrame(tick); else {running=false; ctx.clearRect(0,0,W,H);}    
+  }
+  window.addEventListener('resize', resize, {once:true});
+  requestAnimationFrame(tick);
+}
+
+// ====== INIT UI (po načtení DOM) ======
+document.addEventListener('DOMContentLoaded', ()=>{
+  if(!el('#startBtn')) return;
+  updateProgress();
+
+  el('#startBtn').addEventListener('click', ()=>{
+    if(started) return;
+    started=true;
+    el('#startBtn').disabled=true;
+    el('#resetBtn').disabled=false;
+    // Shuffle otázek/odpovědí pro každé spuštění s rovnoměrným rozložením správných odpovědí
+    const offset = Math.floor(Math.random()*4);
+    QUIZ = QUESTIONS.map((it,i)=>shuffleQuestion(it, (i+offset)%4));
+    answers = Array(QUIZ.length).fill(null);
+    updateProgress();
+    renderQuiz();
+  });
+
+  el('#submitBtn').addEventListener('click', evaluate);
+
+  el('#resetBtn').addEventListener('click', ()=>{
+    if(confirm('Resetovat test? Vaše odpovědi budou vymazány.')) resetAll();
+  });
+
+  document.addEventListener('change', updateProgress);
+
+  el('#makeCertBtn').addEventListener('click', buildCertificate);
+  el('#printBtn').addEventListener('click', ()=>{ window.print(); });
+});
+
+// ====== SELF-TESTS (nekritické, pro debug) ======
+(function selfTests(){
+  try{
+    // 1) Po načtení, počáteční stav
+    console.assert(Array.isArray(QUESTIONS) && QUESTIONS.length===40, 'Očekáváno 40 otázek');
+    // 2) Spusť lokální simulaci míchání a ověř rozložení A–D
+    const off = 0; // deterministicky
+    const testQuiz = QUESTIONS.map((it,i)=>shuffleQuestion(it,(i+off)%4));
+    const posCount = [0,0,0,0];
+    testQuiz.forEach(q=>posCount[q.c]++);
+    console.assert(posCount.every(v=>v===10), 'Správné odpovědi by měly být rovnoměrně 10× pro A–D', posCount);
+    // 3) Ověř, že každá otázka má 4 možnosti a validní index
+    testQuiz.forEach((q,idx)=>{
+      console.assert(q.a.length===4,'Otázka nemá 4 možnosti', idx);
+      console.assert(q.c>=0 && q.c<4,'Index c mimo rozsah', idx,q.c);
+    });
+  }catch(e){
+    console.warn('Self-tests failed:', e);
+  }
+})();
+</script>
+</body>
+</html>
